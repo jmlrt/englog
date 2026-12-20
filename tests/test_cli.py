@@ -145,6 +145,23 @@ class TestEdit:
         assert result.exit_code == 1
         assert "EDITOR" in result.output
 
+    def test_opens_today_file_in_editor(self, temp_englog_dir, monkeypatch):
+        record = temp_englog_dir / "editor-args"
+        editor = temp_englog_dir / "fake-editor"
+        editor.write_text(f'#!/bin/sh\nprintf "%s" "$1" > "{record}"\n')
+        editor.chmod(0o755)
+        monkeypatch.setenv("EDITOR", str(editor))
+        result = runner.invoke(app, ["edit"])
+        assert result.exit_code == 0
+        assert record.read_text() == str(temp_englog_dir / "2026-10-01.txt")
+
+    def test_missing_editor_binary_is_a_clean_error(self, temp_englog_dir, monkeypatch):
+        monkeypatch.setenv("EDITOR", "/nonexistent/editor")
+        result = runner.invoke(app, ["edit"])
+        assert result.exit_code == 1
+        assert "cannot run editor '/nonexistent/editor'" in result.output
+        assert "Traceback" not in result.output
+
 
 def test_version():
     result = runner.invoke(app, ["version"])

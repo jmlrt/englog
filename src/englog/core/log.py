@@ -3,6 +3,10 @@
 A day is a `YYYY-MM-DD.txt` file with one `HH:MM title` line per entry. An entry ends when the
 next line starts; `HH:MM stop` ends the running entry without starting another. Durations are
 never stored, only computed.
+
+Public interface: `Day`/`load_day` for reading, `start_entry`/`stop_entry` for writing,
+`ensure_day_file` for the file lifecycle, `parse_time`/`format_time` for HH:MM text, `Entry`
+for entry data. Everything else is implementation.
 """
 
 import re
@@ -17,7 +21,7 @@ _TIME_RE = re.compile(r"([0-9]{1,2}):([0-9]{2})")  # ASCII digits only
 
 
 @dataclass(frozen=True)
-class Line:
+class _Line:
     minute: int  # minutes since midnight
     title: str  # STOP marks the end of the running entry
 
@@ -33,6 +37,18 @@ class Entry:
         return max(0, end - self.start)
 
 
+@dataclass(frozen=True)
+class Day:
+    """A day, loaded from its file: its entries, its running entry, its path."""
+
+    path: Path
+    entries: list[Entry]
+    running: Entry | None
+
+    def total(self, now: int) -> int:
+        return sum(entry.minutes(now) for entry in self.entries)
+
+
 def parse_time(text: str) -> int:
     """Parse HH:MM (or H:MM) into minutes since midnight."""
     match = _TIME_RE.fullmatch(text)
@@ -46,13 +62,13 @@ def format_time(minute: int) -> str:
     return f"{hours:02d}:{minutes:02d}"
 
 
-def get_log_path(day: date) -> Path:
+def _get_log_path(day: date) -> Path:
     return get_englog_dir() / f"{day.isoformat()}.txt"
 
 
-def parse_lines(text: str, source: str) -> list[Line]:
+def _parse_lines(text: str, source: str) -> list[_Line]:
     """Parse a daily file, failing on malformed, out-of-order or dangling-stop lines."""
-    lines: list[Line] = []
+    lines: list[_Line] = []
     for number, raw in enumerate(text.splitlines(), start=1):
         if not raw.strip():
             continue
@@ -68,18 +84,18 @@ def parse_lines(text: str, source: str) -> list[Line]:
             raise ValueError(f"{source}:{number}: {time_text} is earlier than the previous line")
         if title == STOP and (not lines or lines[-1].title == STOP):
             raise ValueError(f"{source}:{number}: stop without a running entry")
-        lines.append(Line(minute, title))
+        lines.append(_Line(minute, title))
     return lines
 
 
-def read_lines(day: date) -> list[Line]:
-    path = get_log_path(day)
+def _read_lines(day: date) -> list[_Line]:
+    path = _get_log_path(day)
     if not path.exists():
         return []
-    return parse_lines(path.read_text(), str(path))
+    return _parse_lines(path.read_text(), str(path))
 
 
-def build_entries(lines: list[Line]) -> list[Entry]:
+def _build_entries(lines: list[_Line]) -> list[Entry]:
     """Turn lines into entries; each ends at the next line, the last one stays running."""
     entries = []
     for index, line in enumerate(lines):
@@ -90,11 +106,25 @@ def build_entries(lines: list[Line]) -> list[Entry]:
     return entries
 
 
-def find_running(entries: list[Entry]) -> Entry | None:
+def _find_running(entries: list[Entry]) -> Entry | None:
     return entries[-1] if entries and entries[-1].end is None else None
 
 
-def _check_time(lines: list[Line], at: int, now: int) -> None:
+def load_day(day: date) -> Day:
+    """Load a day file; a missing file is an empty day."""
+    entries = _build_entries(_read_lines(day))
+    return Day(_get_log_path(day), entries, _find_running(entries))
+
+
+def ensure_day_file(day: date) -> Path:
+    """Create the day file (and its parents) if missing; return its path."""
+    path = _get_log_path(day)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch()
+    return path
+
+
+def _check_time(lines: list[_Line], at: int, now: int) -> None:
     if at > now:
         raise ValueError(f"{format_time(at)} is in the future")
     if lines and at < lines[-1].minute:
@@ -104,8 +134,8 @@ def _check_time(lines: list[Line], at: int, now: int) -> None:
         )
 
 
-def _append(day: date, line: Line) -> None:
-    path = get_log_path(day)
+def _append(day: date, line: _Line) -> None:
+    path = _get_log_path(day)
     path.parent.mkdir(parents=True, exist_ok=True)
     text = path.read_text() if path.exists() else ""
     if text and not text.endswith("\n"):
@@ -122,19 +152,19 @@ def start_entry(day: date, title: str, at: int, now: int) -> Entry | None:
         raise ValueError(f"'{STOP}' is reserved, use 'englog stop'")
     if "\n" in title or "\r" in title:
         raise ValueError("Title cannot contain a newline")
-    lines = read_lines(day)
+    lines = _read_lines(day)
     _check_time(lines, at, now)
-    running = find_running(build_entries(lines))
-    _append(day, Line(at, title))
+    running = _find_running(_build_entries(lines))
+    _append(day, _Line(at, title))
     return Entry(running.start, at, running.title) if running else None
 
 
 def stop_entry(day: date, at: int, now: int) -> Entry:
     """Append a stop line and return the entry it ended."""
-    lines = read_lines(day)
-    running = find_running(build_entries(lines))
+    lines = _read_lines(day)
+    running = _find_running(_build_entries(lines))
     if running is None:
         raise ValueError("No running entry")
     _check_time(lines, at, now)
-    _append(day, Line(at, STOP))
+    _append(day, _Line(at, STOP))
     return Entry(running.start, at, running.title)
