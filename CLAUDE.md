@@ -111,3 +111,17 @@ considering the task done. Do not wait for the user to ask twice.
 
 When staging and committing changes, ensure ONLY changes from the current task are included. Review staged files against
 the current session scope before committing.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in this repo's GitHub Issues (jmlrt/englog), managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five canonical labels, label string = role name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: one `GLOSSARY.md` at the repo root plus `docs/adr/`. See `docs/agents/domain.md`.
