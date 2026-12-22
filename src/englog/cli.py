@@ -10,12 +10,10 @@ import typer
 from englog import __version__
 from englog.core.config import get_editor
 from englog.core.log import (
-    build_entries,
-    find_running,
+    ensure_day_file,
     format_time,
-    get_log_path,
+    load_day,
     parse_time,
-    read_lines,
     start_entry,
     stop_entry,
 )
@@ -75,18 +73,18 @@ def list_cmd() -> None:
     """List today's entries with durations."""
     day, now = _now()
     with _exit_on_error():
-        entries = build_entries(read_lines(day))
-    if not entries:
+        today = load_day(day)
+    if not today.entries:
         typer.echo("No entries today")
         return
-    for entry in entries:
+    for entry in today.entries:
         end = "now" if entry.end is None else format_time(entry.end)
         typer.echo(
             f"{format_time(entry.start)}-{end} {entry.title} "
             f"({format_duration(entry.minutes(now))})"
         )
     typer.echo("")
-    typer.echo(f"Total: {format_duration(sum(entry.minutes(now) for entry in entries))}")
+    typer.echo(f"Total: {format_duration(today.total(now))}")
 
 
 @app.command()
@@ -94,8 +92,8 @@ def status() -> None:
     """Show the running entry and today's total."""
     day, now = _now()
     with _exit_on_error():
-        entries = build_entries(read_lines(day))
-    running = find_running(entries)
+        today = load_day(day)
+    running = today.running
     if running:
         typer.echo(
             f"Running: {running.title} "
@@ -103,18 +101,20 @@ def status() -> None:
         )
     else:
         typer.echo("Running: none")
-    typer.echo(f"Time Today: {format_duration(sum(entry.minutes(now) for entry in entries))}")
+    typer.echo(f"Time Today: {format_duration(today.total(now))}")
 
 
 @app.command()
 def edit() -> None:
     """Open today's file in $EDITOR."""
+    day, _ = _now()
     with _exit_on_error():
         editor = get_editor()
-    path = get_log_path(_now()[0])
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.touch()
-    subprocess.run([editor, str(path)])
+        path = ensure_day_file(day)
+        try:
+            subprocess.run([editor, str(path)])
+        except OSError as error:
+            raise ValueError(f"cannot run editor '{editor}': {error.strerror or error}") from error
 
 
 @app.command()

@@ -49,7 +49,8 @@ src/englog/
 ├── cli.py              # Typer app: start, stop, list, status, edit, version
 ├── core/
 │   ├── config.py       # $ENGLOG_DIR, $EDITOR handling
-│   └── log.py          # Parsing, validation, entries, start/stop (pure functions, `now` is a parameter)
+│   └── log.py          # Day/load_day (reading), start/stop (writing), ensure_day_file (lifecycle),
+│                       # parse_time/format_time/Entry; parsing helpers private
 └── utils/
     └── formatting.py   # format_duration
 ```
@@ -63,6 +64,8 @@ src/englog/
 4. **Time is a parameter**: `core/log.py` never calls the clock, `cli._now()` does, so tests pin it by patching
    `englog.cli._now`
 5. **Convention over configuration**: only `$ENGLOG_DIR` and `$EDITOR`, no config files
+6. **One Day interface**: `load_day(day) -> Day` (entries, running, total) is the single read path;
+   `list`/`status` consume it. The interface is the test surface — parsing helpers stay private.
 
 ## Implementation Notes
 
@@ -73,8 +76,9 @@ src/englog/
 
 ## Test Strategy
 
-1. **Core** (`tests/test_log.py`, `test_config.py`, `test_formatting.py`): parsing, validation, entries, start/stop
-   against a temp directory.
+1. **Core** (`tests/test_log.py`, `test_config.py`, `test_formatting.py`): through the public interface —
+   `load_day`, `start_entry`/`stop_entry`, `ensure_day_file`, `parse_time`/`format_time` — against a temp
+   directory. Private helpers are not tested directly.
 2. **CLI** (`tests/test_cli.py`): exit codes, output messages, argument handling. Don't re-test core logic.
 
 Fixtures (`conftest.py`): `temp_englog_dir` (isolated dir, sets `ENGLOG_DIR`), `mock_editor` (EDITOR=`cat`),
@@ -111,3 +115,17 @@ considering the task done. Do not wait for the user to ask twice.
 
 When staging and committing changes, ensure ONLY changes from the current task are included. Review staged files against
 the current session scope before committing.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in this repo's GitHub Issues (jmlrt/englog), managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five canonical labels, label string = role name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: one `GLOSSARY.md` at the repo root plus `docs/adr/`. See `docs/agents/domain.md`.
