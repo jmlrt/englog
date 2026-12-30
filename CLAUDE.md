@@ -81,8 +81,9 @@ src/englog/
    directory. Private helpers are not tested directly.
 2. **CLI** (`tests/test_cli.py`): exit codes, output messages, argument handling. Don't re-test core logic.
 
-Fixtures (`conftest.py`): `temp_englog_dir` (isolated dir, sets `ENGLOG_DIR`), `mock_editor` (EDITOR=`cat`),
-`no_editor`.
+Fixtures (`conftest.py`): `temp_englog_dir` (isolated dir, sets `ENGLOG_DIR`), `day_file` (the pinned
+day's file path, per the `YYYY-MM-DD.txt` convention), `mock_editor` (EDITOR=`cat`), `no_editor`.
+Shared constants (`DAY`, the pinned "today") live in `tests/helpers.py`.
 
 ## Environment Variables
 

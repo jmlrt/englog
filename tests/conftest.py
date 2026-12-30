@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers import DAY
+
 
 @pytest.fixture
 def temp_englog_dir(monkeypatch):
@@ -12,6 +14,16 @@ def temp_englog_dir(monkeypatch):
     with tempfile.TemporaryDirectory() as tmpdir:
         monkeypatch.setenv("ENGLOG_DIR", tmpdir)
         yield Path(tmpdir)
+
+
+@pytest.fixture
+def day_file(temp_englog_dir):
+    """Path of DAY's file, per the SPEC'd YYYY-MM-DD.txt convention.
+
+    Tests that write malformed files and assert on raw content need the path
+    without parsing, hence this fixture rather than load_day(DAY).path.
+    """
+    return temp_englog_dir / f"{DAY.isoformat()}.txt"
 
 
 @pytest.fixture

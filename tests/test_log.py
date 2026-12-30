@@ -1,7 +1,5 @@
 """Tests for the daily time log, through its public interface: load_day, start/stop, ensure_day_file."""
 
-from datetime import date
-
 import pytest
 
 from englog.core.log import (
@@ -13,14 +11,7 @@ from englog.core.log import (
     start_entry,
     stop_entry,
 )
-
-DAY = date(2026, 10, 1)
-
-
-@pytest.fixture
-def day_file(temp_englog_dir):
-    """Path of DAY's file, per the SPEC'd YYYY-MM-DD.txt convention."""
-    return temp_englog_dir / "2026-10-01.txt"
+from tests.helpers import DAY
 
 
 class TestParseTime:
@@ -44,12 +35,12 @@ class TestParseTime:
 
 
 class TestLoadDay:
-    def test_missing_file_is_an_empty_day(self, temp_englog_dir):
+    def test_missing_file_is_an_empty_day(self, day_file):
         day = load_day(DAY)
         assert day.entries == []
         assert day.running is None
         assert day.total(now=600) == 0
-        assert day.path == temp_englog_dir / "2026-10-01.txt"
+        assert day.path == day_file
 
     def test_parses_entries_and_stop(self, day_file):
         day_file.write_text("09:00 day prep, check notifs\n09:30 stop\n")
@@ -129,16 +120,16 @@ class TestLoadDay:
 
 
 class TestEnsureDayFile:
-    def test_creates_file_and_returns_path(self, temp_englog_dir):
+    def test_creates_file_and_returns_path(self, day_file):
         path = ensure_day_file(DAY)
-        assert path == temp_englog_dir / "2026-10-01.txt"
+        assert path == day_file
         assert path.exists()
 
     def test_creates_missing_parents(self, temp_englog_dir, monkeypatch):
         nested = temp_englog_dir / "nested" / "deep"
         monkeypatch.setenv("ENGLOG_DIR", str(nested))
         path = ensure_day_file(DAY)
-        assert path == nested / "2026-10-01.txt"
+        assert path == nested / f"{DAY.isoformat()}.txt"
         assert path.exists()
 
     def test_existing_file_is_untouched(self, day_file):
