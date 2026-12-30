@@ -27,30 +27,24 @@ uv run ruff format src/ tests/
 ```
 englog/
 ├── src/englog/
-│   ├── cli.py              # Main CLI entry point
-│   ├── commands/           # CLI command implementations
-│   │   ├── time.py         # englog time start/stop/pause/resume/list
-│   │   ├── todo.py         # englog todo add/doing/done/list
-│   │   ├── til.py          # englog til
-│   │   ├── note.py         # englog note
-│   │   └── scratch.py      # englog scratch
-│   ├── core/               # Business logic
-│   │   ├── config.py       # Environment variable handling
-│   │   ├── file.py         # Daily file operations
-│   │   ├── timer.py        # Timer state management
-│   │   ├── tags.py         # Tag parsing (@tagname format)
-│   │   └── todo.py         # Todo matching/listing logic
+│   ├── cli.py              # Typer app: start, stop, list, status, edit, version
+│   ├── core/
+│   │   ├── config.py       # $ENGLOG_DIR, $EDITOR handling
+│   │   └── log.py          # Day/load_day (reading), start_entry/stop_entry (writing),
+│   │                       # ensure_day_file (lifecycle), parse_time/format_time/Entry;
+│   │                       # parsing helpers private
 │   └── utils/
-│       └── formatting.py   # Timestamp/duration formatting
+│       └── formatting.py   # format_duration
 └── tests/
     ├── conftest.py         # Shared test fixtures
+    ├── test_cli.py         # CLI: exit codes, output messages, argument handling
     ├── test_config.py
-    ├── test_file.py
     ├── test_formatting.py
-    ├── test_tags.py
-    ├── test_timer.py
-    └── test_todo.py
+    └── test_log.py         # Core log, through its public interface
 ```
+
+See `SPEC.md` for the file format and command behavior, and `GLOSSARY.md` for the domain
+vocabulary (Day, Entry, Running entry, Stop line).
 
 ## Code Style
 
@@ -69,10 +63,10 @@ uv run pytest
 uv run pytest -v
 
 # Run specific test file
-uv run pytest tests/test_timer.py
+uv run pytest tests/test_log.py
 
 # Run specific test
-uv run pytest tests/test_timer.py::TestStartTimer::test_starts_new_timer
+uv run pytest tests/test_log.py::TestStartEntry::test_creates_file
 ```
 
 ## Pull Request Process
@@ -90,16 +84,17 @@ uv run pytest tests/test_timer.py::TestStartTimer::test_starts_new_timer
 When contributing, keep these principles in mind:
 
 1. **Fast capture**: Commands should be quick to type and execute
-2. **Markdown-first**: Output should be human-readable markdown
+2. **Plain text**: One line per entry, greppable, fixable in any editor
 3. **Convention over configuration**: Minimize config options, use sensible defaults
 4. **Ephemeral by design**: Daily files are meant to be processed and discarded
 
 ## Adding New Commands
 
-1. Create a new file in `src/englog/commands/`
-2. Register in `src/englog/cli.py`
-3. Add tests in `tests/`
-4. Update documentation
+1. Add a Typer command in `src/englog/cli.py` (use `name=` with `app.command()` when the function
+   name differs from the command)
+2. Keep the logic in `src/englog/core/` and the CLI layer thin
+3. Add tests in `tests/` (core logic in `test_log.py`, CLI behavior in `test_cli.py`)
+4. Update `SPEC.md` and `CLAUDE.md`
 
 ## Questions?
 
